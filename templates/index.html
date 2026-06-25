@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Validação de Ferramentas</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #1e1e2f;
+        color: #fff;
+        text-align: center;
+        margin: 0;
+    }
+
+    header {
+        background-color: #111827;
+        padding: 15px;
+        font-size: 22px;
+        font-weight: bold;
+        letter-spacing: 1px;
+        border-bottom: 2px solid #00d4ff;
+    }
+
+    .container {
+        padding: 20px;
+    }
+
+    input {
+        margin-top: 20px;
+        padding: 15px;
+        width: 320px;
+        font-size: 20px;
+        text-align: center;
+        border: none;
+        border-radius: 8px;
+        background-color: #111827;
+        color: #00ffcc;
+        font-weight: bold;
+    }
+
+    #mensagem {
+        margin-top: 15px;
+        font-size: 22px;
+        font-weight: bold;
+    }
+
+    .ok {
+        color: #00ff88;
+    }
+
+    .erro {
+        color: #ff4d4d;
+    }
+
+    .pendente {
+        color: #ffcc00;
+    }
+
+    table {
+        margin: 30px auto;
+        border-collapse: collapse;
+        width: 450px;
+        background-color: #111827;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 0 15px rgba(0,0,0,0.6);
+    }
+
+    th {
+        background-color: #00d4ff;
+        color: #000;
+        padding: 12px;
+        font-size: 18px;
+    }
+
+    td {
+        padding: 14px;
+        font-size: 18px;
+        border-bottom: 1px solid #333;
+    }
+
+    tr:last-child td {
+        border-bottom: none;
+    }
+
+    .highlight {
+        background-color: #003344;
+    }
+
+    footer {
+        margin-top: 20px;
+        font-size: 12px;
+        color: #aaa;
+    }
+
+</style>
+</head>
+
+<body>
+
+<header>
+    Validação de Ferramentas - Linha de Produção
+</header>
+
+<div class="container">
+
+    <input type="text" id="codigo" readonly placeholder="AGUARDANDO LEITURA...">
+
+    <div id="mensagem"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="tabela">
+            {% for cod, status in ferramentas.items() %}
+            <tr id="row-{{ cod }}">
+                <td>{{ cod }}</td>
+                <td class="{{ 'ok' if status else 'pendente' }}">
+                    {{ '✅ OK' if status else '⏳ Pendente' }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+<footer>
+    Sistema de validação industrial
+</footer>
+
+<script>
+let buffer = "";
+let lastTime = Date.now();
+let ultimaLinha = null;
+
+const input = document.getElementById("codigo");
+const msg = document.getElementById("mensagem");
+
+document.addEventListener("keydown", function(e) {
+
+    const tempo = Date.now() - lastTime;
+    lastTime = Date.now();
+
+    if (tempo > 100) {
+        buffer = "";
+    }
+
+    if (e.key === "Enter") {
+        processarCodigo(buffer);
+        buffer = "";
+        return;
+    }
+
+    if (e.key.length === 1) {
+        buffer += e.key;
+    }
+});
+
+function processarCodigo(codigo) {
+    input.value = codigo;
+
+    fetch("/scan", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({code: codigo})
+    })
+    .then(res => res.json())
+    .then(data => {
+
+        msg.innerText = data.mensagem;
+        msg.className = data.status;
+
+        atualizarTabela(data.lista, codigo);
+
+        if (data.status === "ok") beep(true);
+        else beep(false);
+    });
+}
+
+function atualizarTabela(lista, codigoAtual) {
+
+    for (let cod in lista) {
+        let row = document.getElementById("row-" + cod);
+        let cell = row.children[1];
+
+        row.classList.remove("highlight");
+
+        if (lista[cod]) {
+            cell.innerHTML = "✅ OK";
+            cell.className = "ok";
+        } else {
+            cell.innerHTML = "⏳ Pendente";
+            cell.className = "pendente";
+        }
+
+        if (cod === codigoAtual) {
+            row.classList.add("highlight");
+        }
+    }
+}
+
+function beep(ok) {
+    let audio = new Audio(ok
+        ? "https://www.soundjay.com/buttons/sounds/button-3.mp3"
+        : "https://www.soundjay.com/buttons/sounds/button-10.mp3"
+    );
+    audio.play();
+}
+</script>
+
+</body>
+</html>
